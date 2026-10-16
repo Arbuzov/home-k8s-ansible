@@ -86,7 +86,7 @@
     - flannel_ifaces | default([]) | length > 0
 
 - name: Generate join token
-  command: kubeadm token create --print-join-command
+  command: kubeadm token create --print-join-command --kubeconfig /etc/kubernetes/admin.conf  # not a stale ~/.kube/config
   register: join_command
   changed_when: true  # always mints a fresh token
   tags: [master-join]

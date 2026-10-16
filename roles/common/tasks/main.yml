@@ -51,7 +51,7 @@
     path: "{{ rpi_boot_dir }}/config.txt"
     regexp: '^gpu_mem='
     line: "gpu_mem={{ arm_memory_split }}"
-    backup: true
+    # no backup: the boot partition is FAT, and Ansible's backup name has ':' in it
   notify: Reboot system
   when: ansible_machine in ['armv7l', 'aarch64']
 
@@ -101,6 +101,27 @@
     path: /var/swap
     state: absent
   ignore_errors: true
+
+# trixie images swap via rpi-swap (zram + file), not dphys-swapfile, and it
+# comes back on every boot. The cluster's kubelet-config leaves failSwapOn at
+# its default (true), so kubelet would not start after the next reboot.
+- name: Check for rpi-swap
+  ansible.builtin.stat:
+    path: /etc/rpi/swap.conf
+  register: rpi_swap_conf
+
+- name: Disable rpi-swap
+  community.general.ini_file:
+    path: /etc/rpi/swap.conf.d/90-kubernetes.conf
+    section: Main
+    option: Mechanism
+    value: none
+    no_extra_spaces: true
+    mode: '0644'
+  notify: Reboot system
+  when:
+    - swap_disabled | default(true)
+    - rpi_swap_conf.stat.exists
 
 - name: Load br_netfilter module
   community.general.modprobe:

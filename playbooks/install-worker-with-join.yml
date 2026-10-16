@@ -46,7 +46,9 @@
       tags: [join-token]
 
     - name: Generate join token
-      ansible.builtin.command: kubeadm token create --print-join-command
+      # Explicit --kubeconfig: without it kubeadm prefers ~/.kube/config, and a
+      # stale copy there (cert expired after the last renewal) gives Unauthorized.
+      ansible.builtin.command: kubeadm token create --print-join-command --kubeconfig /etc/kubernetes/admin.conf
       register: master_join_command
       when: cluster_initialized.stat.exists
       tags: [join-token]
