@@ -2,6 +2,7 @@
 """Reapply the ESPHome build pod's NVMe I/O limit when its cgroup changes."""
 
 import json
+import re
 import subprocess
 import sys
 import time
@@ -10,7 +11,6 @@ from uuid import UUID
 
 
 CGROUP_ROOT = Path("/sys/fs/cgroup")
-CTR = ("/usr/bin/ctr", "--namespace", "k8s.io", "containers")
 LABELS = {
     "io.kubernetes.pod.namespace": "esphome",
     "io.kubernetes.pod.name": "esphome-0",
@@ -20,12 +20,11 @@ FILTER = ",".join(f'labels."{key}"=={value}' for key, value in LABELS.items())
 LIMITS = {"rbps": "8388608", "wbps": "6291456", "riops": "300", "wiops": "300"}
 
 
-def output(*command):
-    return subprocess.check_output(command, text=True, stderr=subprocess.PIPE, timeout=4).strip()
-
-
 def storage_device():
-    mounted_device = output("/usr/bin/findmnt", "-n", "-o", "MAJ:MIN", "--target", "/mnt/ssd")
+    mounted_device = subprocess.check_output(
+        ["/usr/bin/findmnt", "-n", "-o", "MAJ:MIN", "--target", "/mnt/ssd"],
+        text=True, stderr=subprocess.PIPE, timeout=4,
+    ).strip()
     block_device = (Path("/sys/dev/block") / mounted_device).resolve(strict=True)
     if (block_device / "partition").is_file():
         block_device = block_device.parent
@@ -33,13 +32,21 @@ def storage_device():
 
 
 def limit_build_pod():
-    container_ids = output(*CTR, "list", "--quiet", FILTER).splitlines()
+    container_ids = subprocess.check_output(
+        ["/usr/bin/ctr", "--namespace", "k8s.io", "containers", "list", "--quiet", FILTER],
+        text=True, stderr=subprocess.PIPE, timeout=4,
+    ).splitlines()
     if not container_ids:
         return
 
     device = storage_device()
     for container_id in container_ids:
-        container = json.loads(output(*CTR, "info", container_id))
+        if not re.fullmatch(r"[0-9a-f]{64}", container_id):
+            raise ValueError(f"Unexpected container ID: {container_id}")
+        container = json.loads(subprocess.check_output(
+            ["/usr/bin/ctr", "--namespace", "k8s.io", "containers", "info", container_id],
+            text=True, stderr=subprocess.PIPE, timeout=4,
+        ))
         labels = container["Labels"]
         if any(labels.get(key) != value for key, value in LABELS.items()):
             continue
