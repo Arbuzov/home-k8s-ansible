@@ -157,3 +157,16 @@ ansible-playbook playbooks/install-worker-with-join.yml \
 - Join tokens are valid for a limited time (24 hours by default)
 - After joining, the node automatically receives the worker role label
 - For security, use SSH keys instead of passwords in production
+
+## ESPHome build I/O on kube-worker-3
+
+Run `ansible-playbook -i inventory-home.yml playbooks/deploy-esphome-io-limit.yml`
+to install the I/O limit reconciler on the ESPHome build node. The reconciler
+uses containerd labels to find `esphome/esphome-0` and updates its cgroup for
+the block device backing `/mnt/ssd`. The limits are 8 MiB/s read, 6 MiB/s
+write and 300 IOPS per direction. It checks for a new pod every three seconds.
+
+Cron starts the reconciler at boot and restarts it if it exits. A lock keeps
+one copy running. This uses the existing cron service and avoids reloading the
+systemd manager on this node. Check its actions with
+`journalctl -t esphome-io-limit`.

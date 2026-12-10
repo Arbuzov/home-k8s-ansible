@@ -1,0 +1,2 @@
+@reboot root /usr/bin/flock -n /run/lock/esphome-io-limit.lock /usr/bin/systemd-cat -t esphome-io-limit /usr/local/sbin/esphome-io-limit
+* * * * * root /usr/bin/flock -n /run/lock/esphome-io-limit.lock /usr/bin/systemd-cat -t esphome-io-limit /usr/local/sbin/esphome-io-limit
