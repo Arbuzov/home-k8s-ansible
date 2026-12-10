@@ -6,7 +6,7 @@
       - wired_ip | length > 0
     fail_msg: "Set wired_ip for {{ inventory_hostname }} in the inventory (see roles/wired/README.md)"
 
-- name: Check current {{ wired_iface }} addresses
+- name: Check current addresses on {{ wired_iface }}
   ansible.builtin.command: ip -4 -o addr show dev {{ wired_iface }}
   register: wired_addr
   changed_when: false
@@ -28,7 +28,7 @@
       changed_when: false
       failed_when: false
 
-    - name: Configure {{ wired_iface }} via NetworkManager
+    - name: Configure the NetworkManager connection for {{ wired_iface }}
       community.general.nmcli:
         conn_name: wired-backbone
         ifname: "{{ wired_iface }}"
@@ -50,7 +50,7 @@
       failed_when: false
       when: wired_nm.rc == 0
 
-    - name: Configure {{ wired_iface }} via dhcpcd
+    - name: Configure dhcpcd for {{ wired_iface }}
       ansible.builtin.blockinfile:
         path: /etc/dhcpcd.conf
         marker: "# {mark} ANSIBLE MANAGED — wired backbone"
@@ -63,7 +63,7 @@
     # Apply live without restarting dhcpcd (it also manages wlan0 and the
     # SSH session rides on it); dhcpcd re-applies the static block on
     # boot/carrier-up.
-    - name: Bring {{ wired_iface }} up with the wired IP
+    - name: Apply the wired IP to {{ wired_iface }}
       ansible.builtin.command: "{{ item }}"
       loop:
         - ip link set {{ wired_iface }} up
