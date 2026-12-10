@@ -1,0 +1,33 @@
+---
+- name: Limit ESPHome disk I/O on its build node
+  hosts: kube-worker-3
+  become: true
+  gather_facts: false
+  vars_files:
+    - ../credentials.json
+  vars:
+    ansible_ssh_pass: "{{ ansible_password }}"
+    ansible_become_pass: "{{ ansible_password }}"
+  tasks:
+    - name: Ensure cron starts at boot
+      ansible.builtin.service:
+        name: cron
+        enabled: true
+        state: started
+
+    - name: Install the ESPHome I/O limit reconciler
+      ansible.builtin.copy:
+        src: esphome-io-limit.py
+        dest: /usr/local/sbin/esphome-io-limit
+        owner: root
+        group: root
+        mode: '0755'
+        validate: /usr/bin/python3 -m py_compile %s
+
+    - name: Start and supervise the reconciler through cron
+      ansible.builtin.copy:
+        src: esphome-io-limit.cron
+        dest: /etc/cron.d/esphome-io-limit
+        owner: root
+        group: root
+        mode: '0644'
